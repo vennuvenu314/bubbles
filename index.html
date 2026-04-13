@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bubble Bliss</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: radial-gradient(circle at center, #2e1065, #0f172a);
+            color: #f8fafc;
+            font-family: 'Outfit', sans-serif;
+            overflow: hidden;
+            user-select: none;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        .header {
+            position: absolute;
+            top: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            text-align: center;
+            pointer-events: none;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 15px 40px;
+            border-radius: 50px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s;
+        }
+
+        .score {
+            font-size: 1.5rem;
+            font-weight: 300;
+            letter-spacing: 1px;
+            color: #e2e8f0;
+        }
+
+        .score span {
+            font-weight: 600;
+        }
+
+        #score-count {
+            color: #a7f3d0;
+        }
+
+        .bubble-container {
+            position: absolute;
+            width: 100vw;
+            height: 100vh;
+            top: 0;
+            left: 0;
+            perspective: 1000px;
+        }
+
+        .bubble-wrapper {
+            position: absolute;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform-style: preserve-3d;
+        }
+
+        .bubble-wrapper:hover:not(.blasted) {
+            transform: scale(1.1) translateY(-5px);
+            z-index: 500;
+        }
+
+        .bubble {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Highlight curve inside the bubble for realistic look */
+        .bubble::after {
+            content: '';
+            position: absolute;
+            top: 15%;
+            left: 15%;
+            width: 30%;
+            height: 30%;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.8), transparent 60%);
+            transform: rotate(-45deg);
+        }
+
+        .word {
+            position: absolute;
+            opacity: 0;
+            font-weight: 600;
+            font-size: 1.4rem;
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform: scale(0.5);
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* Blast Effects */
+        .blasted {
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .blasted .bubble {
+            transform: scale(1.8);
+            opacity: 0;
+        }
+
+        .blasted .word {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .good-wrapper.blasted .word {
+            color: #6ee7b7;
+            text-shadow: 0 0 15px rgba(110, 231, 183, 0.6);
+            font-size: 1.8rem;
+        }
+
+        .bad-wrapper.blasted .word {
+            color: #fca5a5;
+            opacity: 0.5;
+            filter: grayscale(0.5);
+        }
+
+        @keyframes float {
+            0% {
+                transform: translate(0, 0) rotate(0deg);
+            }
+
+            33% {
+                transform: translate(15px, -25px) rotate(5deg);
+            }
+
+            66% {
+                transform: translate(-10px, 20px) rotate(-5deg);
+            }
+
+            100% {
+                transform: translate(0, 0) rotate(0deg);
+            }
+        }
+
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(2, 6, 23, 0.85);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            z-index: 2000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.8s ease-in-out;
+            backdrop-filter: blur(10px);
+        }
+
+        .modal.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-content {
+            text-align: center;
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.01));
+            padding: 4rem 5rem;
+            border-radius: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            transform: translateY(20px);
+            transition: transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .modal.show .modal-content {
+            transform: translateY(0);
+        }
+
+        h1 {
+            margin-top: 0;
+            font-size: 3rem;
+            background: linear-gradient(to right, #c4b5fd, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 1rem;
+        }
+
+        button {
+            margin-top: 2rem;
+            padding: 1rem 3rem;
+            border: none;
+            border-radius: 50px;
+            background: linear-gradient(135deg, #a78bfa, #8b5cf6);
+            color: #fff;
+            font-size: 1.2rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 10px 20px rgba(139, 92, 246, 0.3);
+            font-family: 'Outfit', sans-serif;
+        }
+
+        button:hover {
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 15px 25px rgba(139, 92, 246, 0.4);
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="header">
+        <div class="score">Key Words: <span id="score-count">0</span> / <span id="score-total">10</span></div>
+    </div>
+
+    <div id="bubble-container" class="bubble-container"></div>
+
+    <div id="win-modal" class="modal">
+        <div class="modal-content">
+            <h1>Happy Birthday Kanna!</h1>
+            <p style="color: #94a3b8; font-size: 1.3rem; margin-bottom: 2rem;">You've successfully found all the key
+                words<br>and cleared away the negativity.</p>
+            <button onclick="startGame()">Play Again</button>
+        </div>
+    </div>
+
+    <!-- Generates simple synth pop sounds using AudioContext -->
+    <script>
+        const goodWordsPool = [
+            "Kanna",
+            "Bangaram",
+            "Bangi",
+            "Darling",
+            "Kannamma",
+            "Bulli",
+            "Pottoda",
+            "Balls",
+            "Bro",
+            "Aishwarya",
+            "Everything",
+            "Love",
+            "Bubsy",
+            "R",
+            "S",
+            "U",
+            "Baby",
+            "Bujji",
+            "Honey",
+            "Honamma",
+            "Venamma",
+            "Hlo",
+            "Honuluuuu",
+            "Smile",
+            "Straight",
+            "Strong",
+            "NIS",
+            "NESO",
+            "Osey",
+            "Rakshasi",
+            "Madam",
+            "Highness",
+            "Sarcastic",
+            "Accepted",
+            "Inkonchem",
+            "Veena",
+            "Aligina Pellam",
+        ];
+        const badWordsPool = [
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove",
+            "Pove"
+        ];
+
+        let targetGood = goodWordsPool.length;
+        let goodFound = 0;
+
+        let audioCtx;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+            }
+        }
+
+        function playPopSound(isGood) {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            if (isGood) {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
+            } else {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.1);
+            }
+
+            gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.1);
+        }
+
+        function updateScore() {
+            document.getElementById('score-count').textContent = goodFound;
+            document.getElementById('score-total').textContent = targetGood;
+        }
+
+        function startGame() {
+            const container = document.getElementById('bubble-container');
+            const modal = document.getElementById('win-modal');
+
+            modal.classList.remove('show');
+            container.innerHTML = '';
+
+            goodFound = 0;
+            updateScore();
+
+            // Create a mapped array of all words
+            let bubblesData = [];
+            goodWordsPool.forEach(word => bubblesData.push({ word, type: 'good' }));
+            badWordsPool.forEach(word => bubblesData.push({ word, type: 'bad' }));
+
+            // Shuffle bubbles randomly
+            bubblesData.sort(() => Math.random() - 0.5);
+
+            bubblesData.forEach(data => {
+                const type = data.type;
+                const wrapper = document.createElement('div');
+                wrapper.className = `bubble-wrapper ${type}-wrapper`;
+
+                const size = Math.floor(Math.random() * 80) + 120; // 120px to 200px
+                wrapper.style.width = `${size}px`;
+                wrapper.style.height = `${size}px`;
+
+                // Random position ensuring it stays mostly within bounds
+                const x = 5 + Math.random() * 85; // 5% to 90%
+                const y = 15 + Math.random() * 75; // 15% to 90%
+                wrapper.style.left = `${x}vw`;
+                wrapper.style.top = `${y}vh`;
+
+                // Random float animation
+                const duration = Math.random() * 5 + 4; // 4 to 9s
+                const delay = Math.random() * -5; // Start at random point in animation
+                const moveRange = Math.random() * 30 + 10;
+
+                // Custom float keyframes for organic movement
+                wrapper.style.animation = `float ${duration}s ease-in-out ${delay}s infinite alternate`;
+
+                const bubble = document.createElement('div');
+                bubble.className = 'bubble';
+
+                // Subtle lavender colors for bubbles
+                const hue = Math.floor(Math.random() * 30) + 250; // 250 to 280 (lavender/purple range)
+                bubble.style.background = `radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.1) 60%, hsla(${hue}, 80%, 80%, 0.3) 100%)`;
+                bubble.style.boxShadow = `0 8px 32px 0 rgba(0, 0, 0, 0.2), inset 0 0 25px hsla(${hue}, 80%, 80%, 0.4)`;
+
+                const wordEl = document.createElement('div');
+                wordEl.className = `word`;
+                wordEl.textContent = data.word;
+
+                wrapper.addEventListener('click', function () {
+                    if (this.classList.contains('blasted')) return;
+
+                    initAudio(); // Initialize audio on first user interaction
+
+                    this.classList.add('blasted');
+
+                    const isGood = type === 'good';
+                    playPopSound(isGood);
+
+                    if (isGood) {
+                        goodFound++;
+                        updateScore();
+
+                        // Small bounce effect on header
+                        const header = document.querySelector('.header');
+                        header.style.transform = 'translateX(-50%) translateY(5px) scale(1.05)';
+                        header.style.background = 'rgba(167, 243, 208, 0.1)';
+                        setTimeout(() => {
+                            header.style.transform = 'translateX(-50%)';
+                            header.style.background = 'rgba(255, 255, 255, 0.05)';
+                        }, 200);
+
+                        if (goodFound === targetGood) {
+                            setTimeout(() => {
+                                document.getElementById('win-modal').classList.add('show');
+                            }, 1200);
+                        }
+                    }
+                });
+
+                wrapper.appendChild(bubble);
+                wrapper.appendChild(wordEl);
+                container.appendChild(wrapper);
+            });
+        }
+
+        // Initialize game on load
+        window.addEventListener('DOMContentLoaded', startGame);
+    </script>
+</body>
+
+</html>
